@@ -1,0 +1,94 @@
+# The order in which build.sh applies the e200 patches (ELe200/patches_applied/
+# in the source tarball) to each source tree, all with `patch -p1`.
+#
+# The package has the patches but not the script that applies them, and some
+# patches build on others. In this order, every patch applies cleanly.
+#
+# Patches for packages this toolchain doesn't build (glibc, gettext, libelf,
+# libtirpc, localedef: the Linux-hosted toolchain) are not applied.
+#
+# tree       patch
+binutils     bin.2-28-aeabi-common
+binutils     bin.2-28-vle-common
+binutils     bin.2-28-spe2-common
+binutils     bin.2-28-aeabi-binutils
+binutils     bin.2-28-vle-binutils
+binutils     bin.2-28-spe2-binutils
+binutils     bin.2-28-plt
+binutils     bin.2-28-booke2vle-binutils
+binutils     bin.2-28-vleHyp
+binutils     bin.2-28-efs2
+binutils     bin.2-28-fix_wait
+gcc          gcc.aeabi-49x
+gcc          gcc.fix_regalloc_for_482
+gcc          gcc.rm_slow_tests-47
+gcc          gcc.fix_mingw32
+gcc          gcc.rm_slow_tests-494
+gcc          gcc.e6500-FSF-49x
+gcc          gcc.no_power_builtins-48
+gcc          gcc.ld_unaligned-460
+gcc          gcc.local_unaligned_altivec
+gcc          gcc.soft_float-470
+gcc          gcc.case_values-48
+gcc          gcc.fix_pr63854_pass_manager
+gcc          gcc.builtin_isel-49x
+gcc          gcc.builtin_isel_doc
+gcc          gcc.experimental_move
+gcc          gcc.widen_types-49x
+gcc          gcc.extelim-v4-49x
+gcc          gcc.extelim_vrp_kugan-v1-49x
+gcc          gcc.e5500_mfocr
+gcc          gcc.opt-array-offset-49x
+gcc          gcc.load_on_store_bypass-48x
+gcc          gcc.fix_constvector
+gcc          gcc.fix_pr63908_unwind_info
+gcc          gcc.have-pre-modify-disp-support-49x
+gcc          gcc.fix_ENGR00298583_dwarf-vector-reg_49x
+gcc          gcc.fix_MTWX51605-memset-array-init_48
+gcc          gcc.fix_altivec_constant_alignment-v2
+gcc          gcc.fix_altivec_reload_gs8
+gcc          gcc.fix_postfix_gimplifier
+gcc          gcc.fix_adjust_address_cost
+gcc          gcc.fix_adjust_sched_loopinv_cost
+gcc          gcc.fix_e5500_mulli_pipeline
+gcc          gcc.fix_e500mc_addi_pipeline
+gcc          gcc.fix_ENGR00292364_debug_frame
+gcc          gcc.fix_ENGR00215936_49x
+gcc          gcc.enable_soft_multilib-49x
+gcc          gcc.fix_49x-doc
+gcc          gcc.fix_emulation_spec_48
+gcc          gcc.create_maeabi
+gcc          gcc.rm_e500v2_loops_48
+gcc          gcc.fix_e5500-e6500-aeabi-multi-lib
+gcc          gcc.fix_ivopts
+gcc          gcc.sysroot_spec_only_linux
+gcc          gcc.fix_extelim_gcc_6x
+gcc          gcc.debug_md
+gcc          gcc.optimize_static_vars
+gcc          gcc.poison_dirs
+gcc          gcc.vle_494
+gcc          gcc.vle_LSP_49x
+gcc          gcc.easy_on_slow_tests
+gcc          gcc.more_dejagnu_parallelization
+gcc          gcc.fix_isel_49x
+gcc          gcc.fix_trap_49x
+gcc          gcc.rm_slow_tests_vle
+gcc          gcc.vle_spe2
+gcc          gcc.vle_short_double
+gcc          gcc.restgpr_x_for_altivec
+newlib       newlib.basic_aeabi-2.0
+newlib       newlib.aeabi
+newlib       newlib.fsl-mcpy-e500mc-e5500-e6500-patch
+newlib       newlib.fsl-largemcpy-e500mc-e5500-e6500-patch
+newlib       newlib.fix_html_doc
+newlib       newlib.fix_pdf_doc
+newlib       newlib.fix_pdf_doc2
+newlib       newlib.vle-2.2
+newlib       newlib.nano-fix-ppc-va-args-ptr
+gdb          gdb.7-8-2_fix-fallthrough
+gdb          gdb.7-8-2-vle
+gdb          gdb.7-8-2-vle-aeabi
+gdb          gdb.7-8-2-vle-e200-sprs
+gdb          gdb.7-8-2-vle-fix-pr16084
+gdb          gdb.7-8-2-vle-opcodes-disasm
+gdb          gdb.7-8-2-vle-opcodes-lsp-spe2

@@ -1,0 +1,205 @@
+name: Build powerpc-eabivle
+
+# Pull requests and manual runs build and test the toolchain and keep it as a
+# workflow artifact. Pushing a tag like ppcvle-4.9.4-2017.R1-UP2-1 also
+# publishes a GitHub release with the toolchains, the sources and SHA256SUMS.
+#
+# newlib, libgcc and libstdc++ are configured and built once per multilib (37
+# times), mostly one after another, which makes the build too slow to be sure
+# it fits in one 6-hour job on a 4-core runner. So it is split into jobs that
+# pass the install tree on as an artifact:
+#
+#   prepare ──┬── gcc ──────────────┬── finish ── release
+#             └── libstdcxx-nano ───┘
+on:
+  push:
+    branches: [main]
+    tags: ['ppcvle-*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Shared by every job: free disk space, make sure zstd is there (for the
+  # state handoff), build the builder image.
+  SETUP: |
+    sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+      /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+    command -v zstd > /dev/null || sudo apt-get install -y zstd
+    docker build -t ppc-vle-builder .
+
+jobs:
+  prepare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: sources-${{ hashFiles('sources.txt') }}
+      - run: eval "$SETUP"
+      - name: binutils, bootstrap GCC, newlib, newlib-nano
+        run: scripts/ci-run.sh build_binutils build_gcc_bootstrap build_newlib_full build_newlib_nano
+      - name: Save state
+        run: sudo tar -C state -cf - prefix build | zstd -T0 -3 > state-prepare.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: state-prepare-${{ matrix.arch }}
+          path: state-prepare.tar.zst
+          compression-level: 0
+          retention-days: 3
+
+  gcc:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: sources-${{ hashFiles('sources.txt') }}
+      - run: eval "$SETUP"
+      - uses: actions/download-artifact@v4
+        with:
+          name: state-prepare-${{ matrix.arch }}
+      - name: Restore state
+        run: mkdir -p state && zstd -dc state-prepare.tar.zst | sudo tar -C state -xf - && rm state-prepare.tar.zst
+      - name: Final GCC (C, C++, libgcc, libstdc++)
+        run: scripts/ci-run.sh build_gcc_final
+      - name: Save state
+        run: sudo tar -C state -cf - prefix | zstd -T0 -3 > state-gcc.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: state-gcc-${{ matrix.arch }}
+          path: state-gcc.tar.zst
+          compression-level: 0
+          retention-days: 3
+
+  libstdcxx-nano:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: sources-${{ hashFiles('sources.txt') }}
+      - run: eval "$SETUP"
+      - uses: actions/download-artifact@v4
+        with:
+          name: state-prepare-${{ matrix.arch }}
+      - name: Restore state
+        run: mkdir -p state && zstd -dc state-prepare.tar.zst | sudo tar -C state -xf - && rm state-prepare.tar.zst
+      - name: libstdc++ for newlib-nano
+        run: scripts/ci-run.sh build_libstdcxx_nano
+      - name: Save state
+        # newlib-nano and its libstdc++, installed in build/nano-install
+        run: sudo tar -C state -cf - build/nano-install | zstd -T0 -3 > state-nano.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: state-nano-${{ matrix.arch }}
+          path: state-nano.tar.zst
+          compression-level: 0
+          retention-days: 3
+
+  finish:
+    needs: [gcc, libstdcxx-nano]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: sources-${{ hashFiles('sources.txt') }}
+      - run: eval "$SETUP"
+      - uses: actions/download-artifact@v4
+        with:
+          name: state-gcc-${{ matrix.arch }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: state-nano-${{ matrix.arch }}
+      - name: Restore state
+        run: |
+          mkdir -p state
+          for s in state-gcc.tar.zst state-nano.tar.zst; do
+            zstd -dc "$s" | sudo tar -C state -xf -
+            rm "$s"
+          done
+      - name: Nano libraries, strip, GDB, package, check
+        run: scripts/ci-run.sh install_nano_libs strip_target_libs build_gdb package run_checks
+
+      - name: Test in a clean debian:bookworm-slim image
+        run: scripts/test-runtime.sh out/gcc-*-powerpc-eabivle-${{ matrix.arch }}-linux.tar.xz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: powerpc-eabivle-${{ matrix.arch }}
+          path: out/*.tar.xz
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.arch == 'x86_64'
+        with:
+          name: sources
+          path: out/sources/
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    needs: finish
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write          # only this job can create releases
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: powerpc-eabivle-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sources
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes "GNU toolchain for PowerPC VLE (powerpc-eabivle, e200 cores): GCC 4.9.4, binutils 2.28, newlib 2.2.0 and GDB 7.8.2 with the e200 patches, built from the public source package for e200 cores, release 2017.R1 Update 2 (S32DS_PA_2017.R1_UP2_GCC.tar, attached; GPL). The order the patches were applied in is in patches.txt in this repository."

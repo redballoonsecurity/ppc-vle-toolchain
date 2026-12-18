@@ -1,0 +1,7 @@
+# name                            sha256                                                            url
+# The public source package for GCC 4.9.4 for e200 cores, release 2017.R1
+# Update 2 (Apr 16, 2018).
+# It holds the upstream source tarballs (GCC 4.9.4, binutils 2.28, newlib
+# 2.2.0, GDB 7.8.2 and GCC's prerequisites) and the e200 patches to them, in
+# ELe200/patches_applied/.
+S32DS_PA_2017.R1_UP2_GCC.tar      7c58b72e626a4b54672ffbd2bca0d4ccff237c41c1234219d1070b21c188be04  https://www.nxp.com/lgfiles/updates/S32DS/S32DS_PA_2017.R1_UP2_GCC.tar
